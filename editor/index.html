@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phigros Editor - Phira Style</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#070814;color:#fff;font-family:sans-serif;display:flex;flex-direction:column;height:100vh;overflow:hidden}
+/* TOP BAR - kayak Next Sekai */
+#topbar{background:#12122e;padding:8px 12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;border-bottom:1px solid #333}
+#topbar b{font-size:16px}#topbar button,#topbar input,#topbar select{background:#23234d;color:#fff;border:1px solid #444;padding:8px 10px;border-radius:8px}
+#topbar button.active{background:#e94560}
+#topbar .zoomBtn{font-size:16px;padding:8px 14px}
+/* MAIN - preview lebar full */
+#main{flex:1;display:flex;min-height:0}
+#left{width:170px;background:#10102a;padding:10px;display:flex;flex-direction:column;gap:8px;overflow-y:auto;flex-shrink:0}
+#left button{padding:10px;border-radius:10px;border:1px solid #333;background:#1d1d42;color:#fff;text-align:left}
+#left button.active{background:#e94560}
+#previewWrap{flex:1;position:relative;background:#05051a;overflow:hidden;display:flex;flex-direction:column}
+#preview{flex:1;position:relative;overflow:hidden;background:radial-gradient(circle at 50% 65%, #1a1a4a 0%, #05051a 70%)}
+canvas{width:100%;height:100%;display:block;touch-action:none}
+#judgeInfo{position:absolute;top:8px;left:10px;background:rgba(0,0,0,.6);padding:6px 10px;border-radius:8px;font-size:12px}
+#right{width:200px;background:#10102a;padding:10px;display:flex;flex-direction:column;gap:8px;overflow-y:auto;flex-shrink:0}
+#right input,#right select{width:100%;padding:8px;background:#1d1d42;border:1px solid #444;color:#fff;border-radius:8px}
+label{font-size:12px;color:#aaa}
+/* TIMELINE BAWAH - bisa zoom */
+#bottom{background:#12122e;border-top:1px solid #333;padding:8px}
+#timeline{width:100%} #ruler{height:34px;background:#1e1e3e;position:relative;overflow:hidden;border-radius:6px;margin-top:6px}
+.noteDot{position:absolute;width:16px;height:16px;border-radius:50%;top:9px;transform:translateX(-50%);cursor:pointer;border:2px solid #fff}
+@media (max-width:768px){
+  body{height:auto;overflow:auto}
+  #main{flex-direction:column}
+  #left{width:100%;flex-direction:row;flex-wrap:wrap}
+  #left button{flex:1;min-width:68px;text-align:center;padding:8px;font-size:12px}
+  #left b,#left small{display:none}
+  #previewWrap{height:65vh;min-height:420px}
+  #right{width:100%;flex-direction:row;flex-wrap:wrap}
+  #right b,#right hr{display:none}
+  #right label{width:100%}
+}
+</style>
+</head>
+<body>
+<div id="topbar">
+<b>🎵 PHIGROS EDITOR</b><span style="color:#aaa;font-size:12px">Phira Style • Lebar Full</span>
+<input type="file" id="audio" accept="audio/*">
+<button id="btnPlay">▶ Play</button>
+<span id="time">0.00s</span>
+<span style="flex:1"></span>
+<span>🔍 Zoom:</span>
+<button class="zoomBtn" id="zoomOut">-</button>
+<span id="zoomLabel">100%</span>
+<button class="zoomBtn" id="zoomIn">+</button>
+<input id="zoomSlider" type="range" min="50" max="300" value="100" style="width:100px">
+<button id="btnExport" style="background:#00b894">⬇ Export .json</button>
+<button id="btnImport">⬆ Import</button>
+<input type="file" id="fileImport" accept=".json" hidden>
+</div>
+
+<div id="main">
+<div id="left">
+<b>Pilih Note</b>
+<button class="tool active" data-t="1">● Tap [1]</button>
+<button class="tool" data-t="2">● Drag [2]</button>
+<button class="tool" data-t="3">▬ Hold [3]</button>
+<button class="tool" data-t="4">↗ Flick [4]</button>
+<hr>
+<label>BPM</label><input id="bpm" type="number" value="120">
+<label>Offset</label><input id="offset" type="number" value="0" step="0.01">
+<label>Speed Preview</label><input id="speed" type="range" min="1" max="10" value="5">
+<label>JudgeLine Rotasi</label><input id="rot" type="range" min="-60" max="60" value="0">
+<div>Notes: <b id="count">0</b></div>
+<div id="songName" style="font-size:12px;color:#aaa">Belum ada lagu</div>
+</div>
+
+<div id="previewWrap">
+<div id="preview"><canvas id="cv" width="1000" height="600"></canvas><div id="judgeInfo">Phira Preview • Klik = Tambah Note • Klik Note = Pilih</div></div>
+</div>
+
+<div id="right">
+<b>Properti Note</b>
+<label>Note</label><input id="pSel" value="Belum pilih" readonly>
+<label>Time</label><input id="pTime" type="number" step="0.01">
+<label>Posisi X 0-1024</label><input id="pX" type="number" min="0" max="1024">
+<label>Tipe</label><select id="pType"><option value="1">Tap</option><option value="2">Drag</option><option value="3">Hold</option><option value="4">Flick</option></select>
+<label>Hold Time</label><input id="pHold" type="number" step="0.1" value="0">
+<button id="btnApply" style="background:#6c5ce7;color:#fff;padding:10px;border:0;border-radius:8px">Terapkan</button>
+<button id="btnDel" style="background:#d63031;color:#fff;padding:10px;border:0;border-radius:8px">Hapus Note</button>
+<hr><small style="color:#aaa">Zoom: geser slider / tombol + - buat zoom preview kayak Next Sekai<br>Scroll di preview = zoom<br>Klik preview = tambah note</small>
+</div>
+</div>
+
+<div id="bottom">
+<div style="display:flex;justify-content:space-between;font-size:12px"><span>Timeline - Geser buat pindah waktu • Zoom ngaruh ke jarak note</span><span id="beatInfo">Beat 0.0</span></div>
+<input type="range" id="timeline" min="0" max="100" value="0" step="0.01">
+<div id="ruler"></div>
+</div>
+
+<script>
+let notes=[],cur=1,sel=-1,audio=new Audio(),rot=0,speed=5,zoom=1;
+let cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+function resize(){let r=cv.parentElement.getBoundingClientRect();cv.width=r.width;cv.height=r.height;}
+window.addEventListener('resize',resize);resize();
+function draw(){
+  let W=cv.width,H=cv.height;ctx.clearRect(0,0,W,H);
+  // Phira style background
+  let g=ctx.createRadialGradient(W/2,H*0.65,10,W/2,H*0.65,W*0.7);g.addColorStop(0,'#1a1a4d');g.addColorStop(1,'#05051a');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+  ctx.strokeStyle='rgba(255,255,255,0.07)';
+  for(let i=0;i<10;i++){ctx.beginPath();ctx.moveTo(i*W/10,0);ctx.lineTo(i*W/10,H);ctx.stroke();}
+  // garis beat
+  ctx.strokeStyle='rgba(255,255,255,0.12)';
+  let bpm=+document.getElementById('bpm').value||120;let spb=60/bpm;
+  for(let b=-10;b<20;b++){let y=H*0.68 - (audio.currentTime+b*spb - audio.currentTime)*90*speed/5*zoom; }
+  let cx=W/2,cy=H*0.68;
+  ctx.save();ctx.translate(cx,cy);ctx.rotate(rot*Math.PI/180);
+  // judge line Phira - glowing tebal
+  ctx.shadowColor='#00e5ff';ctx.shadowBlur=20;ctx.fillStyle='#00e5ff';ctx.fillRect(-W/2,-3,W,6);
+  ctx.shadowColor='#e94560';ctx.shadowBlur=12;ctx.fillStyle='rgba(233,69,96,.9)';ctx.fillRect(-W/2,-1.5,W,3);
+  ctx.restore();
+  // center line
+  ctx.fillStyle='rgba(255,255,255,.25)';ctx.fillRect(cx-1,0,2,H);
+  notes
