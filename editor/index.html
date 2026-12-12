@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phigros Editor</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#1e2a5a;color:#fff;font-family:sans-serif;display:flex;flex-direction:column;height:100vh;overflow:hidden}
+#tabs{background:#2a3560;display:flex;gap:18px;padding:10px 12px;overflow-x:auto;white-space:nowrap}
+#tabs b{border-bottom:3px solid #fff;padding-bottom:2px}#tabs span{opacity:.7;cursor:pointer}
+#tabs span.active{opacity:1;border-bottom:3px solid #fff}
+/* PREVIEW - HITAM AJA, DIKECILIN BIAR EDITOR MUNCUL */
+#previewTop{height:18vh;min-height:140px;position:relative;background:#000;overflow:hidden;flex-shrink:0}
+#previewTop canvas{width:100%;height:100%;display:block}
+#timeTop{position:absolute;top:8px;left:8px;background:#fff;color:#000;padding:4px 10px;border-radius:20px;font-size:13px}
+#controls{background:#e8e8f0;color:#000;display:flex;gap:6px;padding:8px;border-radius:20px;margin:8px;align-items:center;flex-shrink:0}
+#controls button{background:#fff;border:1px solid #ccc;padding:8px 12px;border-radius:20px;font-weight:bold;cursor:pointer}
+/* EDITOR - BIRU, DIPASTIIN MUNCUL */
+#editorArea{flex:1;min-height:38vh;background:#232d5e;position:relative;overflow:hidden;display:flex;justify-content:center;border:2px solid #fff}
+#editorCanvas{height:100%;width:100%;max-width:620px;display:block;touch-action:none}
+#editorInfo{position:absolute;bottom:6px;left:50%;transform:translateX(-50%);color:rgba(255,255,255,.6);font-size:12px}
+#toolbar{background:#2a3560;padding:6px;display:flex;flex-direction:column;gap:6px;flex-shrink:0;max-height:36vh;overflow-y:auto}
+#toolbar .row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;align-items:center}
+#toolbar button{width:44px;height:44px;border-radius:50%;border:0;background:#fff;font-size:18px;cursor:pointer;overflow:hidden;display:flex;align-items:center;justify-content:center;padding:0}
+#toolbar button img{width:32px;height:32px;object-fit:contain}
+#toolbar button.active{background:#00e5c0;outline:3px solid #fff}#toolbar button.pink{background:#ff2ebf;color:#fff}
+#toolbar button:active{transform:scale(0.9)}
+#btnLeft{width:54px;height:54px;background:#fff}
+#btnLeft img{width:40px;height:40px}
+#btnMid{width:54px;height:54px;background:#fff}
+#btnMid img{width:40px;height:40px}
+#btnRight{width:54px;height:54px;background:#ff2ebf;color:#fff;flex-direction:column;font-size:11px;line-height:1.1;font-weight:bold}
+#btnRight small{font-size:9px;opacity:.9}
+#bottomBar{background:#2a3560;padding:6px 10px;display:flex;justify-content:space-between;font-size:12px}
+#toast{position:fixed;bottom:90px;left:50%;transform:translateX(-50%);background:#000;color:#fff;padding:8px 14px;border-radius:20px;font-size:13px;display:none;z-index:99}
+</style>
+</head>
+<body>
+<div id="toast"></div>
+<div id="tabs"><b data-tab="preview">Pratinjau</b><span data-tab="grup">Grup</span><span data-tab="tahapan">Tahapan</span><span data-tab="properti">Properti</span><span data-tab="riwayat">Riwayat</span><span style="margin-left:auto" id="tabUp">^</span></div>
+<div id="previewTop"><canvas id="cvTop" width="800" height="300"></canvas><div id="timeTop">00:00.000</div></div>
+<div id="controls"><button id="playBtn">▶</button><button data-step="-100">-100</button><button data-step="-10">-10</button><button data-step="-1">-1</button><button data-step="1">+1</button><button data-step="10">+10</button><button data-step="100">+100</button></div>
+<div style="display:flex;justify-content:space-between;padding:0 12px;font-size:14px"><span id="timeMid">00:00.000</span><span id="beatMid">1.1.000</span></div>
+<div id="editorArea"><canvas id="cvEdit" width="600" height="500"></canvas><div id="editorInfo"><span id="selInfo">0 objek terpilih</span> • Tap = tambah note</div></div>
+<div id="toolbar">
+<div class="row">
+<button id="btnFile" title="File / Lagu">📁</button><button id="btnPlay2" title="Play / Pause">▶</button><button id="btnUndo" title="Undo">↩</button><button id="btnSelect" title="Pilih" class="active">↖</button><button id="btnMove" title="Geser">⇄</button><button id="btnRect" title="Kotak pilih">▭</button><button id="btnRect2" title="Kotak pilih 2">▭</button><button id="btnBPM" title="BPM" class="pink">BPM</button><button id="btnImage" title="Gambar / Skin">🖼️</button>
+</div>
+<div class="row">
+<button class="tool active" data-t="1" title="Tap"><img src="../Phigros%20Normal%20Tap.png"></button>
+<button class="tool" data-t="3" title="Hold"><img src="../Phigros%20Normal%20Hold.png"></button>
+<button class="tool" data-t="2" title="Drag"><img src="../Phigros%20Normal%20Drag.png"></button>
+<button class="tool" data-t="4" title="Flick"><img src="../Phigros%20Normal%20Flick.png"></button>
+<button id="btnSnap1" title="Snap 1/4" style="font-size:13px;font-weight:bold">1/4</button>
+<button id="btnSnap2" title="Snap 1/1" style="font-size:13px;font-weight:bold">1/1</button>
+<button id="btnLoop" title="Loop">[∞]</button><button id="btnFull" title="Layar penuh">⤢</button><button id="btnHelp" title="Bantuan">?</button>
+</div>
+<div class="row" style="gap:10px;margin-top:2px">
+<button id="btnLeft" title="Drag + Note"><img id="imgLeft" src="../Phigros%20Normal%20Note.png"></button>
+<button id="btnMid" title="Hold"><img id="imgMid" src="../Hold%20Note.png"></button>
+<button id="btnRight" title="TS dan BPM"><small>TS</small><span id="bpmLabel">BPM</span><small id="tsLabel">4/4</small></button>
+<button id="btnEye" title="Sembunyikan note">👁</button><button id="btnDel" title="Hapus note terpilih">🗑️</button><button id="btnCopy" title="Copy note">📋</button>
+</div>
+<div class="row" style="gap:6px">
+<input type="file" id="audio" accept="audio/*" style="width:auto;height:auto;border-radius:8px;padding:6px;background:#fff;color:#000">
+<button id="btnExport" style="width:auto;padding:0 16px;border-radius:20px;background:#00b894;color:#fff">⬇ Export</button>
+<button id="btnImport" style="width:auto;padding:0 16px;border-radius:20px;background:#6c5ce7;color:#fff">⬆ Import</button>
+<input type="file" id="fileImport" accept=".json" hidden><input type="file" id="skinFile" accept="image/*" hidden>
+<span style="font-size:12px">Lengkung: <input type="range" id="curve" min="0" max="120" value="45" style="width:80px"> <span id="curveLabel">45</span></span>
+<span style="font-size:12px">Zoom: <input type="range" id="zoom" min="50" max="300" value="100" style="width:80px"> <span id="zoomLabel">100%</span></span>
+</div>
+</div>
+<div id="bottomBar"><span id="timeBot">00:00.000</span><span>Tanpa judul • <span id="songName">Pilih lagu</span></span><span id="beatBot">1.1.000</span></div>
+<script>
+let notes=[],cur=1,sel=-1,audio=new Audio(),zoom=1,bpm=120,curveAmount=45,history=[],tsTop=4,tsBottom=4,leftMode='note';
+let cvTop=document.getElementById('cvTop'),ctxTop=cvTop.getContext('2d');
+let cv=document.getElementById('cvEdit'),ctx=cv.getContext('2d');
+function loadImg(src){let i=new Image();i.src=src;return i;}
+function toast(m){let t=document.getElementById('toast');t.textContent=m;t.style.display='block';setTimeout(()=>t.style.display='none',1500);}
+function saveHistory(){history.push(JSON.stringify(notes));if(history.length>50)history.shift();}
+const SKIN={
+  head_tap:loadImg('../Phigros%20Normal%20Tap.png'),head_note:loadImg('../Phigros%20Normal%20Note.png'),
+  head_drag:loadImg('../Phigros%20Normal%20Drag.png'),head_flick:loadImg('../Phigros%20Normal%20Flick.png'),
+  head_hold:loadImg('../Phigros%20Normal%20Hold.png'),head_hold2:loadImg('../Hold%20Note.png'),head_flick2:loadImg('../Flick%20Note.png'),
+  perfect_tap:loadImg('../Phigros%20Perfect%20Tap.png'),perfect_drag:loadImg('../Phigros%20Perfect%20Drag.png'),
+  perfect_flick:loadImg('../Phigros%20Perfect%20Flick.png'),perfect_hold:loadImg('../Phigros%20Perfect%20Hold.png'),
+  tail_blue:loadImg('../%23NOTE_TAIL_BLUE.png'),tail_cyan:loadImg('../%23NOTE_TAIL_CYAN.png'),
+  tail_red:loadImg('../%23NOTE_TAIL_RED.png'),tail_yellow:loadImg('../%23NOTE_TAIL_YELLOW.png'),
+  connect:loadImg('../%23NOTE_CONNECTION_CYAN.png'),
+  judge:loadImg('../Judgeline%20AllPerfect.png'),judge2:loadImg('../Judgeline%20Perfect.png'),blocker:loadImg('../Blocker.png')
+};
+const SOUND={tap:new Audio('../%23PERFECT.mp3'),drag:new Audio('../HIT_SOUND_PERFECT.mp3'),flick:new Audio('../%23PERFECT.mp3'),hold:new Audio('../%23HOLD.mp3'),tick:new Audio('../HIT_SOUND_PERFECT.mp3')};
+function playTick(){try{SOUND.tick.currentTime=0;SOUND.tick.volume=0.5;SOUND.tick.play();}catch(e){}}
+function playHit(type){let s=type==1?SOUND.tap:type==2?SOUND.drag:type==3?SOUND.hold:SOUND.flick;try{s.currentTime=0;s.volume=0.8;s.play();}catch(e){}}
+function fmt(t){let m=Math.floor(t/60),s=Math.floor(t%60),ms=Math.floor((t%1)*1000);return String(m).padStart(2,'0')+':'+String(s).padStart(2,'0')+'.'+String(ms).padStart(3,'0');}
+function ok(img){return img.complete&&img.naturalWidth>0;}
+// GRID - preview = HITAM + garis PANJANG, editor = BIRU
+function drawGrid(c,W,H,isPreview){
+  c.fillStyle=isPreview?'#000':'#232d5e';c.fillRect(0,0,W,H);
+  c.strokeStyle=isPreview?'rgba(255,255,255,0.5)':'rgba(255,255,255,0.35)';c.lineWidth=1;
+  for(let i=0;i<=6;i++){let x=W*0.05+i*(W*0.90/6);c.beginPath();c.moveTo(x,0);c.lineTo(x,H);c.stroke();}
+  c.strokeStyle=isPreview?'rgba(255,255,255,0.5)':'rgba(255,255,255,0.35)';c.beginPath();c.moveTo(0,H*0.5);c.lineTo(W,H*0.5);c.stroke();
+  if(!isPreview){c.strokeStyle='rgba(255,255,255,0.6)';c.lineWidth=2;c.strokeRect(1,1,W-2,H-2);}
+}
+function drawTop(){
+  let W=cvTop.width,H=cvTop.height;drawGrid(ctxTop,W,H,true);
+  let jy=H*0.78;if(ok(SKIN.judge))ctxTop.drawImage(SKIN.judge,W*0.05,jy,W*0.90,3);else{ctxTop.fillStyle='rgba(255,255,255,0.9)';ctxTop.fillRect(W*0.05,jy,W*0.90,2);}
+  notes.forEach(n=>{
+    let dt=n.time-audio.currentTime;let y=jy-dt*90*zoom/100;if(y<-60||y>H)return;
+    let x=W/2+(n.x-512)/512*W*0.3;
+    let tail=n.type==1?SKIN.tail_cyan:n.type==2?SKIN.tail_yellow:n.type==3?SKIN.tail_blue:SKIN.tail_red;
+    let head=n.type==1?SKIN.head_tap:n.type==2?SKIN.head_drag:n.type==3?SKIN.head_hold:SKIN.head_flick;
+    if(n.type==3&&n.hold>0){let tailLen=n.hold*90*zoom/100;ctxTop.save();ctxTop.strokeStyle='#a29bfe';ctxTop.lineWidth=10;ctxTop.lineCap='round';ctxTop.beginPath();ctxTop.moveTo(x,y);ctxTop.quadraticCurveTo(x+curveAmount,y-tailLen/2,x,y-tailLen);ctxTop.stroke();if(ok(tail)){ctxTop.save();ctxTop.globalAlpha=0.9;for(let k=0;k<3;k++){let yy=y-tailLen*k/3-tailLen/3;let xx=x+Math.sin((k/3)*Math.PI)*curveAmount*0.5;ctxTop.drawImage(tail,xx-8,yy,16,tailLen/3+2);}ctxTop.restore();}ctxTop.restore();}
+    if(ok(head))ctxTop.drawImage(head,x-16,y-16,32,32);else{ctxTop.fillStyle='#fff';ctxTop.beginPath();ctxTop.arc(x,y,9,0,Math.PI*2);ctxTop.fill();}
+    if(Math.abs(dt)<0.02 && !n._ticked){n._ticked=true;playTick();}if(Math.abs(dt)>0.1) n._ticked=false;
+  });requestAnimationFrame(drawTop);
+}drawTop();
+function drawEdit(){
+  let W=cv.width,H=cv.height;drawGrid(ctx,W,H,false);let cy=H*0.85;
+  if(ok(SKIN.judge))ctx.drawImage(SKIN.judge,W*0.05,cy,W*0.90,3);else{ctx.fillStyle='rgba(255,255,255,0.8)';ctx.fillRect(W*0.05,cy,W*0.90,2);}
+  notes.forEach((n,i)=>{
+    let dt=n.time-audio.currentTime;let y=cy-dt*110*zoom/100;let x=W*0.05+n.x/1024*(W*0.90);
+    if(y<-60||y>H+60)return;
+    let head=n.type==1?SKIN.head_tap:n.type==2?SKIN.head_drag:n.type==3?SKIN.head_hold:SKIN.head_flick;
+    if(n.type==3&&n.hold>0){ctx.fillStyle='#a29bfe';ctx.fillRect(x-5,y-n.hold*110*zoom/100,10,n.hold*110*zoom/100);}
+    if(ok(head))ctx.drawImage(head,x-20,y-20,40,40);else{ctx.fillStyle='#00cec9';ctx.beginPath();ctx.arc(x,y,16,0,Math.PI*2);ctx.fill();}
+    if(i==sel){ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,24,0,Math.PI*2);ctx.stroke();}
+  });requestAnimationFrame(drawEdit);
+}drawEdit();
+document.getElementById('btnLeft').onclick=()=>{if(leftMode=='note'){leftMode='drag';document.getElementById('imgLeft').src='../Phigros%20Normal%20Drag.png';cur=2;toast('Mode: Drag Phigros');}else{leftMode='note';document.getElementById('imgLeft').src='../Phigros%20Normal%20Note.png';cur=1;toast('Mode: Note Phigros');}document.querySelectorAll('.tool').forEach(x=>x.classList.remove('active'));};
+document.getElementById('btnMid').onclick=()=>{cur=3;document.querySelectorAll('.tool').forEach(x=>x.classList.remove('active'));document.querySelectorAll('.tool[data-t="3"]').forEach(x=>x.classList.add('active'));toast('Mode: Hold Phigros');};
+let rightClicks=0;document.getElementById('btnRight').onclick=()=>{rightClicks++;setTimeout(()=>{if(rightClicks==1){let v=prompt('BPM berapa? Sekarang: '+bpm,bpm);if(v){bpm=+v;document.getElementById('bpmLabel').textContent='BPM '+bpm;toast('BPM jadi '+bpm);}}else if(rightClicks>=2){let v=prompt('TS berapa? Contoh 4/4. Sekarang: '+tsTop+'/'+tsBottom,tsTop+'/'+tsBottom);if(v){let p=v.split('/');tsTop=+p[0];tsBottom=+p[1];document.getElementById('tsLabel').textContent=tsTop+'/'+tsBottom;toast('TS jadi '+tsTop+'/'+tsBottom);}}rightClicks=0;},250);};
+document.getElementById('btnEye').onclick=(e)=>{let b=e.currentTarget;b.style.opacity=b.style.opacity=='0.4'?'1':'0.4';toast(b.style.opacity=='0.4'?'Note disembunyikan':'Note ditampilkan');};
+document.getElementById('btnDel').onclick=()=>{if(sel>=0){saveHistory();notes.splice(sel,1);sel=-1;toast('Note dihapus');}else toast('Pilih note dulu!');};
+document.getElementById('btnCopy').onclick=()=>{if(sel>=0){saveHistory();let c={...notes[sel]};c.time+=0.5;notes.push(c);notes.sort((a,b)=>a.time-b.time);toast('Note di-copy!');}else toast('Pilih note dulu!');};
+document.querySelectorAll('#tabs [data-tab]').forEach(t=>t.onclick=()=>{document.querySelectorAll('#tabs [data-tab]').forEach(x=>x.classList.remove('active'));t.classList.add('active');toast(t.textContent+' dibuka');});
+document.getElementById('tabUp').onclick=()=>toast('Sembunyikan tab');
+document.getElementById('btnFile').onclick=()=>{document.getElementById('audio').click();toast('Pilih lagu');};
+document.getElementById('btnPlay2').onclick=()=>{if(!audio.src){toast('Pilih lagu dulu!');return;}audio.paused?audio.play():audio.pause();toast(audio.paused?'Pause':'Play');};
+document.getElementById('btnUndo').onclick=()=>{if(history.length>0){notes=JSON.parse(history.pop());toast('Undo!');}else toast('Gak ada yang di-undo');};
+document.getElementById('btnSelect').onclick=(e)=>{document.querySelectorAll('#toolbar .row button').forEach(b=>b.classList.remove('active'));e.target.classList.add('active');cur=1;toast('Mode Pilih');};
+document.getElementById('btnMove').onclick=(e)=>{document.querySelectorAll('#toolbar .row button').forEach(b=>b.classList.remove('active'));e.target.classList.add('active');toast('Mode Geser');};
+document.getElementById('btnRect').onclick=()=>toast('Mode Kotak Pilih');document.getElementById('btnRect2').onclick=()=>toast('Mode Kotak Pilih 2');
+document.getElementById('btnBPM').onclick=()=>{let v=prompt('BPM berapa? Sekarang: '+bpm,bpm);if(v){bpm=+v;document.getElementById('bpmLabel').textContent='BPM '+bpm;toast('BPM jadi '+bpm);}};
+document.getElementById('btnImage').onclick=()=>document.getElementById('skinFile').click();
+document.querySelectorAll('.tool').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tool').forEach(x=>x.classList.remove('active'));b.classList.add('active');cur=+b.dataset.t;toast('Note: '+(cur==1?'Tap':cur==2?'Drag':cur==3?'Hold':'Flick'));});
+document.getElementById('btnSnap1').onclick=(e)=>{document.getElementById('btnSnap1').classList.add('active');document.getElementById('btnSnap2').classList.remove('active');toast('Snap 1/4 aktif');};
+document.getElementById('btnSnap2').onclick=(e)=>{document.getElementById('btnSnap2').classList.add('active');document.getElementById('btnSnap1').classList.remove('active');toast('Snap 1/1 aktif');};
+document.getElementById('btnLoop').onclick=(e)=>{audio.loop=!audio.loop;e.target.classList.toggle('active',audio.loop);toast(audio.loop?'Loop ON':'Loop OFF');};
+document.getElementById('btnFull').onclick=()=>{if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen();toast('Layar penuh');};
+document.getElementById('btnHelp').onclick=()=>alert('Cara pakai:\n1. 📁 = pilih lagu\n2. Kiri = Drag/Note, Tengah = Hold, Kanan = TS/BPM\n3. Tap di area biru = taruh note\n4. 🖼️ = ganti skin');
+document.getElementById('skinFile').onchange=e=>{let url=URL.createObjectURL(e.target.files[0]);document.getElementById('editorArea').style.backgroundImage=`url(${url})`;document.getElementById('editorArea').style.backgroundSize='cover';toast('Skin kepasang!');};
+document.getElementById('audio').onchange=e=>{audio.src=URL.createObjectURL(e.target.files[0]);document.getElementById('songName').textContent=e.target.files[0].name;audio.play();toast('Lagu kepasang!');};
+document.getElementById('playBtn').onclick=()=>audio.paused?audio.play():audio.pause();
+document.querySelectorAll('#controls button[data-step]').forEach(b=>b.onclick=()=>{audio.currentTime=Math.max(0,audio.currentTime+(+b.dataset.step)/100);});
+document.getElementById('zoom').oninput=e=>{zoom=+e.target.value;document.getElementById('zoomLabel').textContent=zoom+'%';};
+document.getElementById('curve').oninput=e=>{curveAmount=+e.target.value;document.getElementById('curveLabel').textContent=curveAmount;};
+cv.onclick=e=>{
+  let r=cv.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*1024,y=(e.clientY-r.top)/r.height;
+  let time=audio.currentTime+(0.85-y)*500/(110*zoom/100);
+  let idx=notes.findIndex(n=>Math.abs(n.x-x)<80&&Math.abs(n.time-time)<0.5);
+  if(idx>=0){sel=idx;document.getElementById('selInfo').textContent='1 objek terpilih';playHit(notes[idx].type);return;}
+  saveHistory();notes.push({type:cur,time:Math.max(0,time),x,hold:cur==3?1:0});notes.sort((a,b)=>a.time-b.time);
+  playHit(cur);document.getElementById('selInfo').textContent=notes.length+' objek';
+};
+setInterval(()=>{let t=fmt(audio.currentTime);document.getElementById('timeTop').textContent=t;document.getElementById('timeMid').textContent=t;document.getElementById('timeBot').textContent=t;},100);
+document.getElementById('btnExport').onclick=()=>{
+  let data={formatVersion:3,offset:0,numOfNotes:notes.length,judgeLineList:[{bpm:bpm,numOfNotes:notes.length,speedEvents:[{startTime:0,endTime:999999,floorPosition:0,ceilingPosition:999999}],judgeLineDisappearEvents:[],judgeLineMoveEvents:[],judgeLineRotateEvents:[{startTime:0,endTime:999999,start:0,end:0}],notes:notes.map(n=>({type:n.type,time:n.time,positionX:n.x,holdTime:n.type==3?n.hold:0,speed:1,floorPosition:0}))}]};
+  let b=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});let a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='chart.json';a.click();toast('Export berhasil!');
+};
+document.getElementById('btnImport').onclick=()=>document.getElementById('fileImport').click();
+document.getElementById('fileImport').onchange=e=>{let r=new FileReader();r.onload=()=>{try{let d=JSON.parse(r.result);saveHistory();notes=d.judgeLineList[0].notes.map(n=>({type:n.type,time:n.time,x:n.positionX,hold:n.holdTime||0}));toast('Import berhasil! '+notes.length+' note');}catch{alert('File tidak valid')}};r.readAsText(e.target.files[0]);};
+</script>
+</body>
+  </html>
