@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phigros Editor - NSE x Phira</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#3a3a5c;color:#fff;font-family:sans-serif;display:flex;flex-direction:column;height:100vh;overflow:hidden}
+/* TAB ATAS kayak NSE */
+#tabs{background:#5a5a7a;display:flex;gap:18px;padding:10px 12px;overflow-x:auto;white-space:nowrap}
+#tabs b{border-bottom:3px solid #fff;padding-bottom:2px}
+#tabs span{opacity:.7}
+/* PRATINJAU ATAS - perspektif kayak NSE */
+#previewTop{height:32vh;min-height:220px;position:relative;background:#0a0a2a;overflow:hidden;flex-shrink:0}
+#previewTop canvas{width:100%;height:100%;display:block}
+#timeTop{position:absolute;top:8px;left:8px;background:#fff;color:#000;padding:4px 10px;border-radius:20px;font-size:13px}
+#gear{position:absolute;top:8px;right:10px;width:38px;height:38px;background:#fff;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:18px;color:#333}
+/* KONTROL TENGAH kayak NSE */
+#controls{background:#e8e8f0;color:#000;display:flex;gap:6px;padding:8px;border-radius:20px;margin:8px;align-items:center;flex-shrink:0}
+#controls button{background:#fff;border:1px solid #ccc;padding:8px 12px;border-radius:20px;font-weight:bold}
+#controls #playBtn{font-size:18px;padding:8px 14px}
+#timelineMid{flex:1}
+/* AREA LETAK NOTE - DIBESARIN KAYAK PHIRA */
+#editorArea{flex:1;background:#3a3a5c;position:relative;overflow:hidden;display:flex;justify-content:center}
+#editorCanvas{height:100%;width:100%;max-width:620px;display:block;touch-action:none;background:#3a3a5c}
+#editorInfo{position:absolute;bottom:6px;left:50%;transform:translateX(-50%);color:rgba(255,255,255,.6);font-size:12px}
+/* TOOLBAR BAWAH kayak NSE */
+#toolbar{background:#3a3a5c;padding:8px;display:flex;flex-direction:column;gap:6px;flex-shrink:0}
+#toolbar .row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+#toolbar button{width:48px;height:48px;border-radius:50%;border:0;background:#fff;font-size:18px}
+#toolbar button.active{background:#00e5c0}
+#toolbar button.pink{background:#ff2ebf;color:#fff}
+#toolbar input{width:48px;height:48px;border-radius:50%;border:0;text-align:center}
+#bottomBar{background:#5a5a7a;padding:6px 10px;display:flex;justify-content:space-between;font-size:12px;flex-shrink:0}
+@media(max-width:768px){#previewTop{height:28vh}#toolbar button{width:44px;height:44px}}
+</style>
+</head>
+<body>
+<div id="tabs"><b>Pratinjau</b><span>Grup</span><span>Tahapan</span><span>Properti</span><span>Riwayat</span><span style="margin-left:auto">^</span></div>
+
+<div id="previewTop"><canvas id="cvTop" width="800" height="300"></canvas><div id="timeTop">00:00.000</div><div id="gear">⚙️</div></div>
+
+<div id="controls">
+<button id="playBtn">▶</button>
+<button data-step="-100">-100</button><button data-step="-10">-10</button><button data-step="-1">-1</button>
+<button data-step="1">+1</button><button data-step="10">+10</button><button data-step="100">+100</button>
+</div>
+<div style="display:flex;justify-content:space-between;padding:0 12px;font-size:14px"><span id="timeMid">00:00.000</span><span id="beatMid">1.1.000</span></div>
+
+<!-- AREA LETAK NOTE GEDE -->
+<div id="editorArea"><canvas id="cvEdit" width="600" height="500"></canvas><div id="editorInfo"><span id="selInfo">0 objek terpilih</span> • Tap di sini = tambah note • Geser = pindah</div></div>
+
+<div id="toolbar">
+<div class="row">
+<button id="btnFile">📁</button><button id="btnPlay2">▶</button><button id="btnUndo">↩</button><button class="active">↖</button><button>⇄</button><button>▭</button><button>▭</button><button class="pink">BPM</button><button>🖼️</button>
+</div>
+<div class="row">
+<button class="tool active" data-t="1">○</button><button class="tool" data-t="3">|||</button><button class="tool" data-t="2">⬇</button><button>👁</button><button>1/4</button><button>1/1</button><button>[∞]</button><button>⤢</button><button>?</button>
+</div>
+<div class="row" style="gap:6px">
+<input type="file" id="audio" accept="audio/*" style="width:auto;height:auto;border-radius:8px;padding:6px;background:#fff;color:#000">
+<button id="btnExport" style="width:auto;padding:0 16px;border-radius:20px;background:#00b894;color:#fff">⬇ Export</button>
+<button id="btnImport" style="width:auto;padding:0 16px;border-radius:20px;background:#6c5ce7;color:#fff">⬆ Import</button>
+<input type="file" id="fileImport" accept=".json" hidden>
+<span style="font-size:12px;align-self:center">Zoom: <input type="range" id="zoom" min="50" max="300" value="100" style="width:80px;height:auto"> <span id="zoomLabel">100%</span></span>
+</div>
+</div>
+
+<div id="bottomBar"><span id="timeBot">00:00.000</span><span>Tanpa judul • <span id="songName">Pilih lagu</span></span><span id="beatBot">1.1.000</span></div>
+
+<script>
+let notes=[],cur=1,sel=-1,audio=new Audio(),rot=0,zoom=1,bpm=120;
+let cvTop=document.getElementById('cvTop'),ctxTop=cvTop.getContext('2d');
+let cv=document.getElementById('cvEdit'),ctx=cv.getContext('2d');
+function fmt(t){let m=Math.floor(t/60),s=Math.floor(t%60),ms=Math.floor((t%1)*1000);return String(m).padStart(2,'0')+':'+String(s).padStart(2,'0')+'.'+String(ms).padStart(3,'0');}
+function drawTop(){
+  let W=cvTop.width,H=cvTop.height;ctxTop.clearRect(0,0,W,H);
+  let g=ctxTop.createLinearGradient(0,0,0,H);g.addColorStop(0,'#0a0a2a');g.addColorStop(1,'#4a2a8a');ctxTop.fillStyle=g;ctxTop.fillRect(0,0,W,H);
+  // perspektif kayak NSE - trapesium
+  ctxTop.strokeStyle='rgba(255,255,255,.25)';ctxTop.beginPath();ctxTop.moveTo(W*0.5,H*0.05);ctxTop.lineTo(W*0.15,H*0.85);ctxTop.moveTo(W*0.5,H*0.05);ctxTop.lineTo(W*0.85,H*0.85);ctxTop.stroke();
+  // judge line
+  ctxTop.fillStyle='#ff
